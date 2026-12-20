@@ -1,0 +1,20 @@
+import { openDb, type Db } from "./db";
+
+export * from "./audits";
+export { openDb, migrate, type Db } from "./db";
+
+const globalForDb = globalThis as unknown as { __sitescopeDb?: Promise<Db> };
+
+/**
+ * The app's one shared connection. With DATABASE_URL set it talks to that
+ * Postgres; without it, it keeps a PGlite database in ./.data so local
+ * development needs no setup.
+ */
+export function getDb(): Promise<Db> {
+  // Kept on globalThis so Next's dev reloads don't open a second database.
+  globalForDb.__sitescopeDb ??= openDb({
+    url: process.env.DATABASE_URL || undefined,
+    dataDir: process.env.DATABASE_URL ? undefined : (process.env.SITESCOPE_DATA_DIR ?? ".data/pglite"),
+  });
+  return globalForDb.__sitescopeDb;
+}

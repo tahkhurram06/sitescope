@@ -1,0 +1,202 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { openDb, type Db } from "@/db";
+import { AuditError, type AuditReport } from "@/engine";
+import { lookup, runJob, submit, type Deps } from "./audits";
+
+let db: Db;
+beforeAll(async () => {
+  db = await openDb();
+}, 30_000);
+afterAll(() => db.close());
+beforeEach(async () => {
+  await db.exec("DELETE FROM audits");
+});
+
+const report = (url: string): AuditReport => ({
+  input: url,
+  url,
+  status: 200,
+  redirects: [],
+  fetchedAt: "2026-01-01T00:00:00.000Z",
+  durationMs: 5,
+  scores: { security: 90, seo: 80, accessibility: 100, performance: null, overall: 90 },
+  issues: [],
+  pagespeed: null,
+  pagespeedError: null,
+  failedChecks: [],
+});
+
+/** Collects scheduled jobs so a test decides when they run. */
+function setup(over: Partial<Deps> = {}) {
+  const queue: (() => Promise<void>)[] = [];
+  const runs: string[] = [];
+  const deps: Deps = {
+    db,
+    run: async (url) => {
+      runs.push(url);
+      return report(url);
+    },
+    schedule: (task) => queue.push(task),
+    ...over,
+  };
+  const drain = async () => {
+    while (queue.length) await queue.shift()!();
+  };
+  return { deps, queue, runs, drain };
+}
+
+const post = (body: unknown, raw?: string) =>
+  new Request("http://x/api/audits", { method: "POST", body: raw ?? JSON.stringify(body) });
+
+describe("submit", () => {
+  it("queues an audit and returns its id straight away", async () => {
+    const { deps, queue, runs } = setup();
+    const reply = await submit(deps, post({ url: "example.com" }));
+    expect(reply.status).toBe(202);
+    expect(reply.body).toMatchObject({ status: "queued", cached: false });
+    expect(reply.body.id).toMatch(/^[A-Za-z0-9_-]{12}$/);
+    expect(queue).toHaveLength(1);
+    expect(runs).toEqual([]); // nothing has run yet: the reply doesn't wait for it
+  });
+
+  it("audits the normalised address", async () => {
+    const { deps, drain, runs } = setup();
+    await submit(deps, post({ url: "  Example.com/pricing#top " }));
+    await drain();
+    expect(runs).toEqual(["https://example.com/pricing"]);
+  });
+
+  it.each([
+    ["no body", undefined, "invalid-request"],
+    ["a body that isn't JSON", "hello", "invalid-request"],
+    ["no url", {}, "invalid-url"],
+    ["a url that isn't text", { url: 42 }, "invalid-url"],
+    ["an empty url", { url: "  " }, "invalid-url"],
+    ["a file address", { url: "file:///etc/passwd" }, "invalid-url"],
+    ["localhost", { url: "localhost" }, "blocked"],
+    ["the metadata address", { url: "http://169.254.169.254/" }, "blocked"],
+    ["a private address in disguise", { url: "http://0x7f.1/" }, "blocked"],
+    ["an odd port", { url: "https://example.com:6379/" }, "blocked"],
+  ])("refuses %s with a 400, and starts nothing", async (_name, body, code) => {
+    const { deps, queue } = setup();
+    const request = body === undefined ? post(null, "") : typeof body === "string" ? post(null, body) : post(body);
+    const reply = await submit(deps, request);
+    expect(reply.status).toBe(400);
+    expect(reply.body).toEqual({ error: { code, message: expect.any(String) } });
+    expect(queue).toHaveLength(0);
+    expect(await db.query("SELECT 1 FROM audits")).toEqual([]);
+  });
+
+  it("refuses an oversized request", async () => {
+    const { deps } = setup();
+    const reply = await submit(deps, post({ url: "example.com", pad: "x".repeat(5000) }));
+    expect(reply.status).toBe(413);
+  });
+
+  it("reuses a recent finished audit instead of running again", async () => {
+    const { deps, drain, runs } = setup();
+    const first = await submit(deps, post({ url: "example.com" }));
+    await drain();
+    const second = await submit(deps, post({ url: "https://example.com/" }));
+    expect(second.status).toBe(200);
+    expect(second.body).toMatchObject({ id: first.body.id, status: "done", cached: true });
+    expect(runs).toHaveLength(1);
+  });
+
+  it("runs again once the old result is too old", async () => {
+    const { deps, drain, runs } = setup({ cacheMs: 1000 });
+    const first = await submit(deps, post({ url: "example.com" }));
+    await drain();
+    await db.query("UPDATE audits SET finished_at = now() - interval '1 hour' WHERE id = $1", [first.body.id]);
+    const again = await submit(deps, post({ url: "example.com" }));
+    expect(again.body.id).not.toBe(first.body.id);
+    await drain();
+    expect(runs).toHaveLength(2);
+  });
+
+  it("points a second click at the audit already in progress", async () => {
+    const { deps, queue } = setup();
+    const first = await submit(deps, post({ url: "example.com" }));
+    const second = await submit(deps, post({ url: "example.com" }));
+    expect(second.body.id).toBe(first.body.id);
+    expect(queue).toHaveLength(1);
+  });
+
+  it("says it's busy when too many audits are running", async () => {
+    const { deps } = setup({ maxActive: 2 });
+    await submit(deps, post({ url: "a.example.com" }));
+    await submit(deps, post({ url: "b.example.com" }));
+    const reply = await submit(deps, post({ url: "c.example.com" }));
+    expect(reply.status).toBe(503);
+    expect(reply.body).toMatchObject({ error: { code: "busy" } });
+  });
+});
+
+describe("lookup", () => {
+  it("follows an audit from queued to done, with the report", async () => {
+    const { deps, drain } = setup();
+    const { body } = await submit(deps, post({ url: "example.com" }));
+    const id = body.id as string;
+
+    const waiting = await lookup(deps, id);
+    expect(waiting.body).toMatchObject({ status: "queued", report: null });
+
+    await drain();
+    const done = await lookup(deps, id);
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ status: "done", url: "https://example.com/" });
+    expect((done.body.report as AuditReport).scores.overall).toBe(90);
+  });
+
+  it("shows a failed audit with a message the visitor can read", async () => {
+    const { deps, drain } = setup({
+      run: async () => {
+        throw new AuditError("unreachable", "We couldn't find that website. Check the spelling.");
+      },
+    });
+    const { body } = await submit(deps, post({ url: "nowhere.example" }));
+    await drain();
+    const reply = await lookup(deps, body.id as string);
+    expect(reply.body).toMatchObject({ status: "failed", error: "We couldn't find that website. Check the spelling.", report: null });
+  });
+
+  it("hides the details of an unexpected crash", async () => {
+    const { deps, drain } = setup({
+      run: async () => {
+        throw new Error("connect ECONNREFUSED 10.1.2.3:5432 password=hunter2");
+      },
+    });
+    const { body } = await submit(deps, post({ url: "example.com" }));
+    await drain();
+    const reply = await lookup(deps, body.id as string);
+    expect(JSON.stringify(reply.body)).not.toContain("hunter2");
+    expect(reply.body.error).toMatch(/Something went wrong/);
+  });
+
+  it("gives up on an audit that never finished", async () => {
+    const { deps } = setup();
+    const { body } = await submit(deps, post({ url: "example.com" }));
+    await db.query("UPDATE audits SET created_at = now() - interval '10 minutes' WHERE id = $1", [body.id]);
+    const reply = await lookup(deps, body.id as string);
+    expect(reply.body).toMatchObject({ status: "failed" });
+  });
+
+  it("404s for an unknown id and for ids that aren't ids", async () => {
+    const { deps } = setup();
+    for (const id of ["abcdefghijkl", "short", "../../etc/passwd", "'; DROP TABLE audits;--", "a".repeat(200)]) {
+      const reply = await lookup(deps, id);
+      expect(reply.status, id).toBe(404);
+    }
+  });
+});
+
+describe("runJob", () => {
+  it("never throws, even when the database call fails", async () => {
+    const broken: Deps = {
+      db: { ...db, query: async () => { throw new Error("db down"); } },
+      run: async (u) => report(u),
+      schedule: () => {},
+    };
+    await expect(runJob(broken, "abcdefghijkl", "https://example.com/")).resolves.toBeUndefined();
+  });
+});

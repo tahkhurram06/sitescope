@@ -1,4 +1,4 @@
-import { audit, AuditError } from "./engine";
+import { audit, AuditError, createPageSpeedRunner } from "./engine";
 
 const MARK = { high: "✗ HIGH  ", medium: "! MEDIUM", low: "· LOW   ", pass: "✓ ok    " } as const;
 
@@ -14,7 +14,8 @@ async function main() {
   }
 
   try {
-    const report = await audit(target);
+    const key = process.env.PAGESPEED_API_KEY;
+    const report = await audit(target, { pagespeed: key ? createPageSpeedRunner({ apiKey: key }) : undefined });
     if (json) {
       console.log(JSON.stringify(report, null, 2));
       return;
@@ -22,7 +23,9 @@ async function main() {
     console.log(`\n${report.url}  (${report.status}, ${report.durationMs} ms)`);
     if (report.redirects.length) console.log(`redirected from ${report.redirects.join(" → ")}`);
     const s = report.scores;
-    console.log(`\nScore ${s.overall}/100   security ${s.security}   seo ${s.seo}   accessibility ${s.accessibility}\n`);
+    console.log(`\nScore ${s.overall}/100   security ${s.security}   seo ${s.seo}   accessibility ${s.accessibility}   speed ${s.performance ?? "n/a"}`);
+    if (report.pagespeedError) console.log(`(speed test: ${report.pagespeedError})`);
+    console.log();
     for (const issue of report.issues) {
       if (issue.severity === "pass" && !verbose) continue;
       console.log(`${MARK[issue.severity]} ${issue.title}`);

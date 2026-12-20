@@ -3,7 +3,7 @@
 A free website audit in plain English. Paste a URL and get a score and a list
 of fixes for speed, SEO, accessibility and security.
 
-> Status: phase 1 done. The audit engine works from the command line; there's no website yet.
+> Status: phase 2 done. Audits run as background jobs with an API; there's no website yet.
 
 ## Plan
 
@@ -33,6 +33,13 @@ Audit a site from the command line:
 npm run audit -- example.com          # fixes only
 npm run audit -- example.com --all    # include what passed
 npm run audit -- example.com --json   # machine-readable
+```
+
+The API:
+
+```bash
+curl -X POST localhost:3000/api/audits -d '{"url":"example.com"}'   # {"id":"...","status":"queued"}
+curl localhost:3000/api/audits/<id>                                   # poll until status is done
 ```
 
 Docker:

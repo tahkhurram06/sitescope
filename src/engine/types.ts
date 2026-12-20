@@ -1,7 +1,7 @@
 import type { CheerioAPI } from "cheerio";
 import type { Fetcher, FetchResult } from "./safe-fetch";
 
-export type Category = "security" | "seo" | "accessibility";
+export type Category = "security" | "seo" | "accessibility" | "performance";
 export type Severity = "high" | "medium" | "low" | "pass";
 
 /** One finding, written for the site's owner, not for a developer. */
