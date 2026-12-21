@@ -22,7 +22,7 @@ beforeAll(async () => {
   server = new PGLiteSocketServer({ db: backend, port: 0, host: "127.0.0.1", maxConnections: 5 });
   await server.start();
   db = await openDb({ url: `postgres://postgres:postgres@${server.getServerConn()}/postgres?sslmode=disable` });
-}, 60_000);
+});
 
 afterAll(async () => {
   await db?.close();

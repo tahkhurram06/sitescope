@@ -20,6 +20,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The GitHub Action ships as one bundled file. It must match the source.
+      - name: Action bundle is up to date
+        run: |
+          npm run build:action
+          git diff --exit-code -- action/dist || (echo "action/dist is stale: run npm run build:action and commit it" && exit 1)
 
   docker:
     name: Docker image builds

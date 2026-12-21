@@ -43,14 +43,15 @@ free site audit tool"
 >
 > It's open source with 250+ tests. [LINK] · [REPO]
 >
-> Next: a GitHub Action that fails a pull request when the score drops.
+> It also ships as a GitHub Action that fails a pull request when the score drops, and it has extra checks
+> for React and Next.js sites: leaked secret keys, development builds in production, public source maps.
 
 ## Show HN style (only if you want that scrutiny)
 
 > **Show HN: SiteScope, a plain-English website audit that's safe to point at any URL**
 >
 > Paste a URL, get security, SEO, accessibility and speed results with a ranked fix list. Next.js,
-> Postgres, 19 checks. The part I'd most like feedback on is the fetch safety: addresses are validated at
+> Postgres, 24 checks. The part I'd most like feedback on is the fetch safety: addresses are validated at
 > connect time (not just resolve time), redirects re-checked, decompressed size capped. [LINK]
 
 Be ready for people to try to break it. That's the point of publishing it, but check the logs the first

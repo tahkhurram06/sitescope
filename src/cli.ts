@@ -1,50 +1,46 @@
 import { audit, AuditError, createPageSpeedRunner } from "./engine";
+import { compare, gate } from "./engine/gate";
+import { parseArgs, USAGE } from "./cli-support/args";
+import { formatComparison, formatGate, formatReport } from "./cli-support/text";
 
-const MARK = { high: "✗ HIGH  ", medium: "! MEDIUM", low: "· LOW   ", pass: "✓ ok    " } as const;
+const EXIT = { ok: 0, failed: 1, usage: 2, cannotAudit: 3 } as const;
 
-async function main() {
-  const args = process.argv.slice(2);
-  const json = args.includes("--json");
-  const verbose = args.includes("--all");
-  const target = args.find((a) => !a.startsWith("--"));
-
-  if (!target) {
-    console.error("Usage: npm run audit -- <website> [--all] [--json]");
-    process.exit(2);
+async function main(): Promise<number> {
+  const parsed = parseArgs(process.argv.slice(2));
+  if ("help" in parsed) {
+    console.log(USAGE);
+    return EXIT.ok;
   }
+  if ("error" in parsed) {
+    console.error(`${parsed.error}\n\n${USAGE}`);
+    return EXIT.usage;
+  }
+  const { target, json, all, gate: rules, compareTo } = parsed.args;
 
   try {
     const key = process.env.PAGESPEED_API_KEY;
-    const report = await audit(target, { pagespeed: key ? createPageSpeedRunner({ apiKey: key }) : undefined });
+    const options = { pagespeed: key ? createPageSpeedRunner({ apiKey: key }) : undefined };
+    const [report, baseline] = await Promise.all([audit(target, options), compareTo ? audit(compareTo, options) : null]);
+
+    const result = gate(report, { ...rules, baseline });
     if (json) {
-      console.log(JSON.stringify(report, null, 2));
-      return;
+      const comparison = baseline ? compare(report, baseline) : null;
+      console.log(JSON.stringify({ ...report, comparison, gate: result }, null, 2));
+    } else {
+      console.log(formatReport(report, all));
+      if (baseline) console.log(formatComparison(baseline.url, compare(report, baseline)));
+      if (rules.minScore !== undefined || rules.failOn || baseline) console.log(formatGate(result));
     }
-    console.log(`\n${report.url}  (${report.status}, ${report.durationMs} ms)`);
-    if (report.redirects.length) console.log(`redirected from ${report.redirects.join(" → ")}`);
-    const s = report.scores;
-    console.log(`\nScore ${s.overall}/100   security ${s.security}   seo ${s.seo}   accessibility ${s.accessibility}   speed ${s.performance ?? "n/a"}`);
-    if (report.pagespeedError) console.log(`(speed test: ${report.pagespeedError})`);
-    console.log();
-    for (const issue of report.issues) {
-      if (issue.severity === "pass" && !verbose) continue;
-      console.log(`${MARK[issue.severity]} ${issue.title}`);
-      if (issue.severity !== "pass") {
-        console.log(`           ${issue.explain}`);
-        if (issue.fix) console.log(`           Fix: ${issue.fix}`);
-        if (issue.details) console.log(`           Saw: ${issue.details}`);
-      }
-    }
-    const passes = report.issues.filter((i) => i.severity === "pass").length;
-    console.log(`\n${passes} checks passed${verbose ? "" : " (use --all to list them)"}`);
-    if (report.failedChecks.length) console.log(`Could not run: ${report.failedChecks.join(", ")}`);
+    return result.passed ? EXIT.ok : EXIT.failed;
   } catch (error) {
     if (error instanceof AuditError) {
       console.error(`\nCan't audit that: ${error.message}  [${error.code}]`);
-      process.exit(1);
+      return EXIT.cannotAudit;
     }
     throw error;
   }
 }
 
-main();
+main().then((code) => {
+  process.exitCode = code;
+});

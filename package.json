@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run lint && npm run typecheck && npm test",
-    "audit": "tsx src/cli.ts"
+    "audit": "tsx src/cli.ts",
+    "build:action": "esbuild src/action/main.ts --bundle --platform=node --target=node24 --format=cjs --legal-comments=none --outfile=action/dist/index.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
@@ -28,6 +29,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",

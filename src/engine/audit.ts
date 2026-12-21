@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import { fileChecks } from "./checks/files";
+import { frameworkChecks } from "./checks/frameworks";
 import { securityChecks } from "./checks/security";
 import { seoChecks } from "./checks/seo";
 import { AuditError } from "./errors";
@@ -7,7 +8,7 @@ import type { PageSpeedResult, PageSpeedRunner } from "./pagespeed";
 import { createFetcher, type Fetcher } from "./safe-fetch";
 import type { Category, Check, Issue, Severity } from "./types";
 
-export const CHECKS: Check[] = [...securityChecks, ...seoChecks, ...fileChecks];
+export const CHECKS: Check[] = [...securityChecks, ...seoChecks, ...fileChecks, ...frameworkChecks];
 
 export interface Scores {
   security: number;

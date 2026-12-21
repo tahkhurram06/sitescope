@@ -9,3 +9,4 @@ export {
 export { createFetcher, type Fetcher, type FetchResult } from "./safe-fetch";
 export { parseTarget } from "./url";
 export type { Category, Check, Context, Issue, Severity } from "./types";
+export { compare, gate, parseGateOptions, type Comparison, type FailOn, type GateOptions, type GateResult } from "./gate";

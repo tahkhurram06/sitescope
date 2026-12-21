@@ -5,7 +5,7 @@ import { hit, waitText } from "./rate-limit";
 let db: Db;
 beforeAll(async () => {
   db = await openDb();
-}, 30_000);
+});
 afterAll(() => db.close());
 beforeEach(async () => {
   await db.exec("DELETE FROM rate_limits");

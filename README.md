@@ -21,19 +21,20 @@ in words a business owner can read and a developer can act on.
 - **A score and a ranked fix list.** The three biggest wins come first, each showing how many points it's worth.
 - **A shareable link** to the report, with a preview image for social posts and chat apps.
 - **An embeddable badge** (an SVG) for a README or website, showing the current score.
-- **A command-line version**: `npm run audit -- yoursite.com`.
+- **A command-line version** and a **GitHub Action** that fail a build when the score drops: see [docs/ACTION.md](docs/ACTION.md).
 - **A JSON API**, so other tools can start an audit and read the result.
 
 ![The link preview image](docs/screenshots/share-card.png)
 
 ## What it checks
 
-19 checks, each a small, tested function that returns a finding or a pass:
+24 checks, each a small, tested function that returns a finding or a pass. Five are written with JavaScript
+apps in mind (React, Next.js, Vite and the like); the secret-key and starter-title checks report on any site:
 
 | Area | Checks |
 |---|---|
-| Security | HTTPS, redirect from http, HSTS, Content-Security-Policy, framing protection, `nosniff`, Referrer-Policy, leaked server and framework versions |
-| SEO | Status code, title, meta description, one `h1`, canonical link, viewport, not blocked from search, link-preview tags, `robots.txt`, sitemap |
+| Security | HTTPS, redirect from http, HSTS, Content-Security-Policy, framing protection, `nosniff`, Referrer-Policy, leaked server and framework versions. **For JavaScript apps:** secret keys in the page, a development build in production, public source maps |
+| SEO | Status code, title, meta description, one `h1`, canonical link, viewport, not blocked from search, link-preview tags, `robots.txt`, sitemap. **For JavaScript apps:** content that only appears after JavaScript runs, a leftover starter-template title ("Create Next App") |
 | Accessibility | Page language, images without alt text |
 | Speed | Performance score, Core Web Vitals and the biggest opportunities, from PageSpeed Insights |
 
@@ -53,6 +54,7 @@ From the command line:
 npm run audit -- example.com            # the fixes
 npm run audit -- example.com --all      # include what passed
 npm run audit -- example.com --json     # for scripts
+npm run audit -- example.com --min-score 80      # exit code 1 if it scores lower
 ```
 
 ```text
@@ -114,11 +116,12 @@ policy, and it scores 100 on SEO and accessibility. Run it against a local copy 
 ## How it's built
 
 ```text
-src/engine/    The audit itself: safe fetching, 19 checks, scoring, PageSpeed. No web framework in here.
+src/engine/    The audit itself: safe fetching, 24 checks, scoring, the pass/fail gate, PageSpeed. No web framework in here.
 src/service/   Starting, caching and running audits; limits; cleanup.
 src/db/        A small Db interface, migrations, and the audits table.
 src/app/       Pages and API routes (Next.js).
-src/cli.ts     The command-line version.
+src/cli.ts     The command-line version (src/cli-support has its argument parsing and output).
+src/action/    The GitHub Action. Bundled into action/dist/index.js for GitHub to run.
 ```
 
 - **Next.js 16** (App Router), **React 19**, **TypeScript**, **Tailwind 4**.
@@ -147,7 +150,20 @@ docker build -t sitescope .
 docker run -p 3000:3000 -e DATABASE_URL=... sitescope
 ```
 
+## In CI
+
+```yaml
+- uses: OWNER/sitescope@v1          # once the repo is on GitHub and tagged
+  with:
+    url: ${{ github.event.deployment_status.target_url }}
+    compare-to: https://example.com   # fail if the preview scores lower than production
+```
+
+Fails the build below a minimum score, on any problem of a chosen severity, or when a preview scores lower
+than the live site, and writes the scores and fixes to the job summary. Full guide, with the exit codes
+for the command line: [docs/ACTION.md](docs/ACTION.md). The Action hasn't run on GitHub yet.
+
 ## What's next
 
-A GitHub Action that fails a pull request when the score drops, and extra checks for React and Next.js
-sites. Not started.
+Deploying it, and then whatever real use shows is missing. Ideas: a pull-request comment from the Action,
+more framework checks (Vue, Svelte), and checking more than the first page.

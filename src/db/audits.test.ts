@@ -11,7 +11,7 @@ let db: Db;
 
 beforeAll(async () => {
   db = await openDb(); // in memory: a real Postgres, thrown away afterwards
-}, 30_000);
+});
 
 afterAll(async () => {
   await db.close();
@@ -139,5 +139,5 @@ describe("opening a database in a folder that doesn't exist yet", () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  });
 });

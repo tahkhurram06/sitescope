@@ -1,0 +1,51 @@
+name: SiteScope audit
+description: Audit a website's security, SEO, accessibility and speed, and fail the build if it gets worse.
+author: Taha Khurram
+branding:
+  icon: search
+  color: green
+
+inputs:
+  url:
+    description: The website to audit, for example https://example.com or your preview deployment.
+    required: true
+  min-score:
+    description: Fail if the overall score (0 to 100) is lower than this. Leave empty for no minimum.
+    required: false
+    default: ""
+  fail-on:
+    description: Fail if there is any problem this bad or worse. One of high, medium or low. Leave empty to never fail on this.
+    required: false
+    default: ""
+  compare-to:
+    description: A second website to compare against, usually production. Fails if the score fell by more than max-drop.
+    required: false
+    default: ""
+  max-drop:
+    description: With compare-to, how many points the score may fall before failing. Defaults to 0. If you use a speed key, allow a few points, because speed results vary between runs.
+    required: false
+    default: ""
+  pagespeed-api-key:
+    description: A free Google PageSpeed Insights API key, to include the speed score. Pass it as a secret.
+    required: false
+    default: ""
+
+outputs:
+  score:
+    description: The overall score, 0 to 100.
+  security:
+    description: The security score.
+  seo:
+    description: The SEO score.
+  accessibility:
+    description: The accessibility score.
+  speed:
+    description: The speed score, or empty if the speed test didn't run.
+  problems:
+    description: How many problems were found.
+  passed:
+    description: true if the site met the rules you set (or you set none), otherwise false.
+
+runs:
+  using: node24
+  main: action/dist/index.js
