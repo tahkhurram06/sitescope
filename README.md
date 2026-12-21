@@ -1,57 +1,97 @@
 # SiteScope
 
-A free website audit in plain English. Paste a URL and get a score and a list
-of fixes for speed, SEO, accessibility and security.
+**A free website audit in plain English.** Paste an address, get a score out of 100 and a short list of what
+to fix first, with the reason each fix matters. No sign-up.
 
-> Status: phase 5 done. Rate limits, a job timeout, security headers and logging are in; it isn't deployed yet.
+![The SiteScope home page](docs/screenshots/home.png)
 
-## Plan
+It checks four things: **security**, **SEO**, **accessibility** and **speed** (real Lighthouse numbers from
+Google's PageSpeed Insights). Every finding says what's wrong, why it matters, and exactly how to fix it,
+in words a business owner can read and a developer can act on.
 
-| Phase | What gets built |
+> **Status:** built and tested, not deployed yet. See [docs/DEPLOY.md](docs/DEPLOY.md). The speed score
+> needs a free Google API key; without one the report says so plainly and everything else still runs.
+
+![An audit report](docs/screenshots/report.png)
+
+*A real report, run against example.com. Speed shows "Not tested" because no API key was set.*
+
+## What you get
+
+- **A score and a ranked fix list.** The three biggest wins come first, each showing how many points it's worth.
+- **A shareable link** to the report, with a preview image for social posts and chat apps.
+- **An embeddable badge** (an SVG) for a README or website, showing the current score.
+- **A command-line version**: `npm run audit -- yoursite.com`.
+- **A JSON API**, so other tools can start an audit and read the result.
+
+![The link preview image](docs/screenshots/share-card.png)
+
+## What it checks
+
+19 checks, each a small, tested function that returns a finding or a pass:
+
+| Area | Checks |
 |---|---|
-| 0 | Repo, CI, Docker, deployed empty site |
-| 1 | Safe URL fetching and our own checks, with tests |
-| 2 | PageSpeed integration, background job, database |
-| 3 | Report page, scoring, plain-English fix text |
-| 4 | Share link, share image, score badge |
-| 5 | Rate limits, caching, error states, monitoring |
-| 6 | Docs, demo, launch |
-| 7 | CLI, GitHub Action, React/Next.js checks |
+| Security | HTTPS, redirect from http, HSTS, Content-Security-Policy, framing protection, `nosniff`, Referrer-Policy, leaked server and framework versions |
+| SEO | Status code, title, meta description, one `h1`, canonical link, viewport, not blocked from search, link-preview tags, `robots.txt`, sitemap |
+| Accessibility | Page language, images without alt text |
+| Speed | Performance score, Core Web Vitals and the biggest opportunities, from PageSpeed Insights |
 
-## Run it
+Each area scores 100 minus 25, 12 or 5 points for every high, medium or low problem. The overall score is
+the average of the areas that were tested, so a missing speed score never drags it down or props it up.
+
+## Try it
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
-npm run check      # lint, types and tests, as CI runs them
-npm run build
+npm run dev        # http://localhost:3000, with a local database and nothing else to install
 ```
 
-Audit a site from the command line:
+From the command line:
 
 ```bash
-npm run audit -- example.com          # fixes only
-npm run audit -- example.com --all    # include what passed
-npm run audit -- example.com --json   # machine-readable
+npm run audit -- example.com            # the fixes
+npm run audit -- example.com --all      # include what passed
+npm run audit -- example.com --json     # for scripts
+```
+
+```text
+https://example.com/  (200, 474 ms)
+
+Score 66/100   security 42   seo 56   accessibility 100   speed n/a
+
+! MEDIUM No Content-Security-Policy
+           A CSP limits which scripts and resources a page may load, which is the main defence against
+           injected scripts (XSS) stealing data from your visitors.
+           Fix: Start with a report-only policy (Content-Security-Policy-Report-Only), see what it would
+           block, then enforce it.
 ```
 
 The API:
 
 ```bash
 curl -X POST localhost:3000/api/audits -d '{"url":"example.com"}'   # {"id":"...","status":"queued"}
-curl localhost:3000/api/audits/<id>                                   # poll until status is done
+curl localhost:3000/api/audits/<id>                                   # poll until status is "done"
+curl localhost:3000/api/badge/<id>                                    # the score badge, as an SVG
 ```
 
-Docker:
+Copy `.env.example` to `.env.local` for the optional settings. The only one that changes what you see is
+`PAGESPEED_API_KEY`.
 
-```bash
-docker build -t sitescope .
-docker run -p 3000:3000 sitescope
-```
+## Because it fetches whatever address you type
 
-Copy `.env.example` to `.env.local` for the keys later phases need.
+A tool that visits any URL a stranger gives it is a target: someone can point it at your internal network,
+at cloud metadata endpoints, or at a page that never ends. Handling that is most of the engineering here.
 
-## Limits
+- **No internal addresses.** Private, loopback, link-local, carrier-grade and reserved ranges are refused,
+  including IPv6 forms that wrap an IPv4 address (mapped, NAT64, 6to4, Teredo), and disguised
+  forms of localhost like `127.1`, `0x7f000001` and `2130706433`.
+- **Checked at connection time.** The address is validated when the socket connects, not just when the
+  name is first looked up, so a DNS answer that changes between the two (DNS rebinding) is refused.
+- **Every redirect is checked again**, and only ports 80 and 443 are allowed.
+- **Hard limits:** a 10-second timeout, a 1.5 MB cap that also counts the *decompressed* size (so a
+  compression bomb can't get through), and no non-text bodies.
+- **Rate limits**, stored in the database so they hold across servers:
 
 | What | Limit |
 |---|---|
@@ -63,15 +103,51 @@ Copy `.env.example` to `.env.local` for the keys later phases need.
 | Speed tests, all visitors | 2,000 a day (`PAGESPEED_DAILY_LIMIT`) |
 | Finished reports kept | 90 days (`RETENTION_DAYS`) |
 
-Repeat requests for an address audited in the last hour, or one already running, are answered from the
-saved result and don't count. Visitors are told apart by a hash of their network address, never the
-address itself.
+Repeat requests for an address audited in the last hour, or already running, are answered from the saved
+result and don't count. Visitors are told apart by an HMAC of their network address (IPv6 reduced to its
+/64), never the address itself, and the log holds hosts and counts only, never addresses or query strings.
 
-Logs are one JSON object per line (`"event":"audit.failed"`, `"audit.finished"`, `"rate.limited"`),
-with hosts and counts only. `/api/health?deep=1` also checks the database and answers 503 if it's down.
+SiteScope audits itself, and it's held to its own checks. Its pages send a per-request
+Content-Security-Policy nonce, HSTS, framing protection, `nosniff`, a referrer policy and a permissions
+policy, and it scores 100 on SEO and accessibility. Run it against a local copy to see.
 
-## Safety
+## How it's built
 
-SiteScope fetches addresses that visitors type in, so phase 1 builds in
-blocking of private and internal addresses (including after redirects),
-timeouts, size limits and rate limiting, with tests.
+```text
+src/engine/    The audit itself: safe fetching, 19 checks, scoring, PageSpeed. No web framework in here.
+src/service/   Starting, caching and running audits; limits; cleanup.
+src/db/        A small Db interface, migrations, and the audits table.
+src/app/       Pages and API routes (Next.js).
+src/cli.ts     The command-line version.
+```
+
+- **Next.js 16** (App Router), **React 19**, **TypeScript**, **Tailwind 4**.
+- **Postgres**, through one small interface: a hosted database in production (`DATABASE_URL`), and
+  [PGlite](https://pglite.dev) (a real Postgres running inside Node) locally and in tests, so nothing needs
+  installing. The production driver is also tested over the real network protocol.
+- **Vitest**, **250+ tests**, including the attacks the safety code exists for: redirects to the cloud
+  metadata address and to localhost, redirect loops, names that resolve to a mix of public and private
+  addresses, and files that unpack into something huge.
+- **CI** runs lint, types, tests, the build and the Docker image build on every push.
+
+Audits run after the response is sent (`after()`), so starting one returns immediately and the report page
+polls until it's done.
+
+## Commands
+
+```bash
+npm run dev          # development server
+npm run check        # lint, types and tests, as CI runs them
+npm run build
+npm run audit -- <url>
+```
+
+```bash
+docker build -t sitescope .
+docker run -p 3000:3000 -e DATABASE_URL=... sitescope
+```
+
+## What's next
+
+A GitHub Action that fails a pull request when the score drops, and extra checks for React and Next.js
+sites. Not started.

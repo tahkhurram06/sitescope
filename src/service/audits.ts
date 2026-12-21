@@ -25,6 +25,9 @@ export const defaultLimits: Limits = {
 };
 
 /** Everything the service needs from outside, so tests can swap it. */
+/** About one audit in fifty also deletes expired reports and old counters. */
+const MAINTENANCE_CHANCE = 0.02;
+
 export interface Deps {
   db: Db;
   /** Does the actual audit of one address. */
@@ -42,6 +45,8 @@ export interface Deps {
   retentionDays?: number;
   /** Where events go. Left out, nothing is logged. */
   log?: Logger;
+  /** A number from 0 up to 1. Decides when cleanup runs. Only tests change this. */
+  random?: () => number;
 }
 
 export interface Reply {
@@ -164,7 +169,7 @@ export async function submit(deps: Deps, request: Request, client = "unknown"): 
   deps.schedule(() => runJob(deps, id, url, target.hostname));
 
   // Now and then, tidy up. A small chance per audit spreads the work out with no scheduler.
-  if (Math.random() < 0.02) {
+  if ((deps.random ?? Math.random)() < MAINTENANCE_CHANCE) {
     deps.schedule(async () => {
       try {
         const removed = await purge(deps.db, deps.retentionDays ?? 90);

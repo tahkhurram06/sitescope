@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { openDb, type Db } from "@/db";
+import { createAudit, getAudit, markDone, openDb, type Db } from "@/db";
 import { AuditError, type AuditReport } from "@/engine";
 import { lookup, runJob, submit, type Deps } from "./audits";
 
@@ -37,6 +37,8 @@ function setup(over: Partial<Deps> = {}) {
       return report(url);
     },
     schedule: (task) => queue.push(task),
+    // Never run cleanup by chance in tests; the cleanup tests ask for it.
+    random: () => 1,
     ...over,
   };
   const drain = async () => {
@@ -311,5 +313,36 @@ describe("job timeout and logging", () => {
     expect(events.join()).toContain("audit.failed");
     expect(events.join()).toContain('"code":"internal"');
     expect(events.join()).not.toContain("secret internal detail");
+  });
+});
+
+describe("cleanup", () => {
+  it("now and then deletes expired reports after an audit is queued", async () => {
+    const { deps, queue, drain } = setup({ random: () => 0, retentionDays: 90 });
+    const old = await createAudit(db, { url: "https://old.example.com/", host: "old.example.com" });
+    await markDone(db, old, report("https://old.example.com/"));
+    await db.query("UPDATE audits SET finished_at = now() - interval '200 days' WHERE id = $1", [old]);
+    await submit(deps, post({ url: "new.example.com" }));
+    expect(queue).toHaveLength(2); // the audit, and the cleanup
+    await drain();
+    expect(await getAudit(db, old)).toBeNull();
+  });
+
+  it("usually doesn't, so most audits queue exactly one job", async () => {
+    const { deps, queue } = setup({ random: () => 0.5 });
+    await submit(deps, post({ url: "new.example.com" }));
+    expect(queue).toHaveLength(1);
+  });
+
+  it("never lets a failed cleanup break the audit", async () => {
+    const { deps, drain } = setup({ random: () => 0 });
+    const { body } = await submit(deps, post({ url: "new.example.com" }));
+    await db.exec("ALTER TABLE rate_limits RENAME TO rate_limits_gone");
+    try {
+      await expect(drain()).resolves.toBeUndefined();
+    } finally {
+      await db.exec("ALTER TABLE rate_limits_gone RENAME TO rate_limits");
+    }
+    expect((await lookup(deps, body.id as string)).body).toMatchObject({ status: "done" });
   });
 });
