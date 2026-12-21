@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import { migrations } from "./migrations";
 
 /**
@@ -41,6 +42,8 @@ async function openPostgres(url: string): Promise<Db> {
 
 async function openPglite(dataDir?: string): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
+  // PGlite makes its own folder but not the folders above it.
+  if (dataDir) await mkdir(dataDir, { recursive: true });
   const pg = new PGlite(dataDir);
   await pg.waitReady;
   return {

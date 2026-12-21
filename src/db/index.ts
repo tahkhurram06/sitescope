@@ -15,6 +15,10 @@ export function getDb(): Promise<Db> {
   globalForDb.__sitescopeDb ??= openDb({
     url: process.env.DATABASE_URL || undefined,
     dataDir: process.env.DATABASE_URL ? undefined : (process.env.SITESCOPE_DATA_DIR ?? ".data/pglite"),
+  }).catch((error: unknown) => {
+    // Don't remember a failure, or one bad start would break every later request.
+    globalForDb.__sitescopeDb = undefined;
+    throw error;
   });
   return globalForDb.__sitescopeDb;
 }

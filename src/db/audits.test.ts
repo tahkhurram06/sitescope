@@ -123,3 +123,20 @@ describe("audit storage", () => {
     expect((await getAudit(db, done))?.status).toBe("done");
   });
 });
+
+describe("opening a database in a folder that doesn't exist yet", () => {
+  it("creates the folders it needs", async () => {
+    const { mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const root = await mkdtemp(join(tmpdir(), "sitescope-"));
+    try {
+      const fresh = await openDb({ dataDir: join(root, "a", "b", "pglite") });
+      const id = await createAudit(fresh, { url: "https://example.com/", host: "example.com" });
+      expect((await getAudit(fresh, id))?.status).toBe("queued");
+      await fresh.close();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
