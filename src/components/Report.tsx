@@ -4,6 +4,7 @@ import {
   displayHost, gradeLabel, groupByCategory, headline, toneFor, topFixes,
   type RankedIssue,
 } from "@/lib/report";
+import { embedSnippets, shareLinks } from "@/lib/share";
 import CopyLink from "./CopyLink";
 import ScoreRing from "./ScoreRing";
 import { SEVERITY_BADGE, TONE_TEXT } from "./tone";
@@ -45,13 +46,15 @@ function IssueBody({ issue }: { issue: RankedIssue }) {
   );
 }
 
-export default function Report({ report, id }: { report: AuditReport; id: string }) {
+export default function Report({ report, id, origin }: { report: AuditReport; id: string; origin: string }) {
   const host = displayHost(report.url);
   const fixes = topFixes(report);
   const groups = groupByCategory(report);
   const problemCount = groups.reduce((n, g) => n + g.problems.length, 0);
   const passCount = groups.reduce((n, g) => n + g.passes.length, 0);
   const overall = report.scores.overall;
+  const share = shareLinks({ url: `${origin}/audit/${id}`, host, score: overall });
+  const embed = embedSnippets(origin, id, overall);
   const checkedOn = new Date(report.fetchedAt).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
 
   return (
@@ -221,6 +224,66 @@ export default function Report({ report, id }: { report: AuditReport; id: string
               )}
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Share and badge */}
+      <section className="mt-12 grid gap-6 lg:grid-cols-2" aria-labelledby="share">
+        <div className="min-w-0 rounded-3xl border border-line bg-surface p-6 sm:p-8">
+          <h2 id="share" className="text-2xl font-bold tracking-tight">
+            Share this report
+          </h2>
+          <p className="mt-2 text-muted">Send it to a client, a teammate or whoever runs the site.</p>
+          <ul className="mt-5 flex flex-wrap gap-3">
+            {[
+              ["X", share.x],
+              ["LinkedIn", share.linkedin],
+              ["WhatsApp", share.whatsapp],
+              ["Email", share.email],
+            ].map(([name, href]) => (
+              <li key={name}>
+                <a
+                  href={href}
+                  target={name === "Email" ? undefined : "_blank"}
+                  rel="noopener noreferrer"
+                  className="inline-block rounded-lg border border-line px-4 py-2 text-sm font-medium transition hover:border-accent hover:text-accent"
+                >
+                  {name}
+                </a>
+              </li>
+            ))}
+            <li>
+              <CopyLink />
+            </li>
+          </ul>
+        </div>
+
+        <div className="min-w-0 rounded-3xl border border-line bg-surface p-6 sm:p-8">
+          <h2 className="text-2xl font-bold tracking-tight">Show your score</h2>
+          <p className="mt-2 text-muted">Put this badge on your site or README. It links back to this report.</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/api/badge/${id}`} alt={`SiteScope score ${overall}/100`} height={20} className="mt-4 h-5" />
+          <div className="mt-4 space-y-3">
+            {[
+              ["HTML", embed.html],
+              ["Markdown", embed.markdown],
+            ].map(([name, code]) => (
+              <div key={name}>
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="text-xs uppercase tracking-widest text-muted">{name}</span>
+                  <CopyLink
+                    text={code}
+                    label="Copy"
+                    copiedLabel="Copied"
+                    className="rounded-md border border-line px-2.5 py-1 text-xs text-muted transition hover:border-accent hover:text-accent"
+                  />
+                </div>
+                <code className="block overflow-x-auto whitespace-pre rounded-lg bg-bg px-3 py-2 font-mono text-xs text-muted">
+                  {code}
+                </code>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import AuditProgress from "@/components/AuditProgress";
 import Report from "@/components/Report";
 import { failIfStale, getAudit, getDb } from "@/db";
 import { displayHost } from "@/lib/report";
+import { originFrom } from "@/lib/site";
 
 // Reports change while they run, so this page is built fresh on every visit.
 export const dynamic = "force-dynamic";
@@ -22,17 +24,24 @@ const load = cache(async (id: string) => {
 export async function generateMetadata({ params }: PageProps<"/audit/[id]">): Promise<Metadata> {
   const { id } = await params;
   const record = await load(id);
-  if (!record) return { title: "Audit not found | SiteScope" };
+  // Absolute address for the preview image and other links in the page head.
+  const metadataBase = new URL(originFrom(await headers()));
+  if (!record) return { metadataBase, title: "Audit not found | SiteScope", robots: { index: false } };
   const host = displayHost(record.url);
   if (record.status === "done" && record.report) {
+    const title = `${host} scored ${record.report.scores.overall}/100 | SiteScope`;
+    const description = `Website audit for ${host}: security, SEO, accessibility and speed, with what to fix first.`;
     return {
-      title: `${host} scored ${record.report.scores.overall}/100 | SiteScope`,
-      description: `Website audit for ${host}: security, SEO, accessibility and speed, with what to fix first.`,
+      metadataBase,
+      title,
+      description,
+      openGraph: { type: "website", siteName: "SiteScope", title, description },
+      twitter: { card: "summary_large_image", title, description },
       // Reports are shared by link, not for search results.
       robots: { index: false },
     };
   }
-  return { title: `Auditing ${host} | SiteScope`, robots: { index: false } };
+  return { metadataBase, title: `Auditing ${host} | SiteScope`, robots: { index: false } };
 }
 
 export default async function AuditPage({ params }: PageProps<"/audit/[id]">) {
@@ -41,7 +50,7 @@ export default async function AuditPage({ params }: PageProps<"/audit/[id]">) {
   if (!record) notFound();
 
   if (record.status === "done" && record.report) {
-    return <Report report={record.report} id={record.id} />;
+    return <Report report={record.report} id={record.id} origin={originFrom(await headers())} />;
   }
 
   if (record.status === "failed") {
