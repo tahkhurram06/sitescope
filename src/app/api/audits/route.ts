@@ -1,3 +1,4 @@
+import { clientId } from "@/lib/client";
 import { submit } from "@/service/audits";
 import { getDeps } from "@/service/deps";
 
@@ -5,6 +6,6 @@ import { getDeps } from "@/service/deps";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const reply = await submit(await getDeps(), request);
-  return Response.json(reply.body, { status: reply.status });
+  const reply = await submit(await getDeps(), request, clientId(request.headers));
+  return Response.json(reply.body, { status: reply.status, headers: reply.headers });
 }

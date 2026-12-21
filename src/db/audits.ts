@@ -47,12 +47,16 @@ export function newId(): string {
   return randomBytes(9).toString("base64url");
 }
 
-export async function createAudit(db: Db, input: { url: string; host: string }): Promise<string> {
+export async function createAudit(
+  db: Db,
+  input: { url: string; host: string; ipHash?: string },
+): Promise<string> {
   const id = newId();
-  await db.query("INSERT INTO audits (id, url, host, status) VALUES ($1, $2, $3, 'queued')", [
+  await db.query("INSERT INTO audits (id, url, host, status, ip_hash) VALUES ($1, $2, $3, 'queued', $4)", [
     id,
     input.url,
     input.host,
+    input.ipHash ?? null,
   ]);
   return id;
 }

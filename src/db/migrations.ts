@@ -23,4 +23,18 @@ export const migrations: { id: number; sql: string }[] = [
       CREATE INDEX audits_status ON audits (status);
     `,
   },
+  {
+    id: 2,
+    sql: `
+      ALTER TABLE audits ADD COLUMN ip_hash text;
+
+      -- One row per visitor-or-host, per time window, counting what they did.
+      CREATE TABLE rate_limits (
+        key          text NOT NULL,
+        window_start timestamptz NOT NULL,
+        count        integer NOT NULL,
+        PRIMARY KEY (key, window_start)
+      );
+    `,
+  },
 ];

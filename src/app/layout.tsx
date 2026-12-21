@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Geist, Geist_Mono } from "next/font/google";
+import { originFrom } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,13 +16,25 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "SiteScope: free website audit",
-  description:
-    "Paste a website address and get a plain-English report on its speed, SEO, accessibility and security.",
-};
+const TITLE = "SiteScope: free website audit";
+const DESCRIPTION =
+  "Paste a website address and get a plain-English report on its speed, SEO, accessibility and security.";
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    // Lets share-preview images and other links in the page head be absolute.
+    metadataBase: new URL(originFrom(await headers())),
+    title: TITLE,
+    description: DESCRIPTION,
+    openGraph: { type: "website", siteName: "SiteScope", title: TITLE, description: DESCRIPTION },
+    twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+  };
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Each page gets its own Content-Security-Policy nonce (see src/proxy.ts),
+  // which only works if pages are built per request, never ahead of time.
+  await connection();
   return (
     <html
       lang="en"
@@ -42,7 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <a className="text-fg underline decoration-line underline-offset-4 hover:decoration-accent" href="https://taha-khurram.vercel.app" target="_blank" rel="noopener noreferrer">
             Taha Khurram
           </a>
-          . SiteScope only reads public pages, and never stores anything but the report.
+          . SiteScope only reads public pages. Reports are kept for 90 days.
         </footer>
       </body>
     </html>

@@ -3,7 +3,7 @@
 A free website audit in plain English. Paste a URL and get a score and a list
 of fixes for speed, SEO, accessibility and security.
 
-> Status: phase 2 done. Audits run as background jobs with an API; there's no website yet.
+> Status: phase 5 done. Rate limits, a job timeout, security headers and logging are in; it isn't deployed yet.
 
 ## Plan
 
@@ -50,6 +50,25 @@ docker run -p 3000:3000 sitescope
 ```
 
 Copy `.env.example` to `.env.local` for the keys later phases need.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Requests to start an audit, per visitor | 30 a minute |
+| New audits, per visitor | 10 an hour, 30 a day |
+| New audits of one website, from anyone | 20 an hour |
+| Audits running at once | 5 |
+| One audit | stopped after 50 seconds |
+| Speed tests, all visitors | 2,000 a day (`PAGESPEED_DAILY_LIMIT`) |
+| Finished reports kept | 90 days (`RETENTION_DAYS`) |
+
+Repeat requests for an address audited in the last hour, or one already running, are answered from the
+saved result and don't count. Visitors are told apart by a hash of their network address, never the
+address itself.
+
+Logs are one JSON object per line (`"event":"audit.failed"`, `"audit.finished"`, `"rate.limited"`),
+with hosts and counts only. `/api/health?deep=1` also checks the database and answers 503 if it's down.
 
 ## Safety
 

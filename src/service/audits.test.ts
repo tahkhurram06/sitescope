@@ -9,7 +9,7 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(() => db.close());
 beforeEach(async () => {
-  await db.exec("DELETE FROM audits");
+  await db.exec("DELETE FROM audits; DELETE FROM rate_limits;");
 });
 
 const report = (url: string): AuditReport => ({
@@ -198,5 +198,118 @@ describe("runJob", () => {
       schedule: () => {},
     };
     await expect(runJob(broken, "abcdefghijkl", "https://example.com/")).resolves.toBeUndefined();
+  });
+});
+
+describe("rate limits", () => {
+  const limits = {
+    attempts: { max: 100, windowSec: 60 },
+    perVisitorHour: { max: 2, windowSec: 3600 },
+    perVisitorDay: { max: 100, windowSec: 86_400 },
+    perHost: { max: 3, windowSec: 3600 },
+  };
+
+  beforeEach(async () => {
+    await db.exec("DELETE FROM rate_limits");
+  });
+
+  it("stops a visitor after their hourly allowance, with a Retry-After", async () => {
+    const { deps } = setup({ limits });
+    expect((await submit(deps, post({ url: "a.example.com" }), "visitor1")).status).toBe(202);
+    expect((await submit(deps, post({ url: "b.example.com" }), "visitor1")).status).toBe(202);
+    const third = await submit(deps, post({ url: "c.example.com" }), "visitor1");
+    expect(third.status).toBe(429);
+    expect(third.body).toMatchObject({ error: { code: "rate-limited" } });
+    expect(Number(third.headers?.["retry-after"])).toBeGreaterThan(0);
+    expect((third.body.error as { message: string }).message).toMatch(/try again in/);
+  });
+
+  it("gives each visitor their own allowance", async () => {
+    const { deps } = setup({ limits });
+    await submit(deps, post({ url: "a.example.com" }), "visitor1");
+    await submit(deps, post({ url: "b.example.com" }), "visitor1");
+    expect((await submit(deps, post({ url: "c.example.com" }), "visitor2")).status).toBe(202);
+  });
+
+  it("doesn't count answers from the cache or an audit already running", async () => {
+    const { deps, drain } = setup({ limits });
+    await submit(deps, post({ url: "a.example.com" }), "v");
+    await drain();
+    for (let i = 0; i < 6; i++) {
+      expect((await submit(deps, post({ url: "a.example.com" }), "v")).status).toBe(200);
+    }
+    // Only one new audit has been used up, so there's still one left.
+    expect((await submit(deps, post({ url: "b.example.com" }), "v")).status).toBe(202);
+  });
+
+  it("limits how often one website can be audited, whoever asks", async () => {
+    const { deps } = setup({ limits });
+    for (const [i, path] of ["a", "b", "c"].entries()) {
+      expect((await submit(deps, post({ url: `target.example.com/${path}` }), `visitor${i}`)).status).toBe(202);
+    }
+    const fourth = await submit(deps, post({ url: "target.example.com/d" }), "visitor9");
+    expect(fourth.status).toBe(429);
+    // Other websites are unaffected.
+    expect((await submit(deps, post({ url: "other.example.com" }), "visitor9")).status).toBe(202);
+  });
+
+  it("limits rapid-fire requests, even bad ones, before doing any work", async () => {
+    const { deps } = setup({ limits: { ...limits, attempts: { max: 2, windowSec: 60 } } });
+    expect((await submit(deps, post({ url: "localhost" }), "spammer")).status).toBe(400);
+    expect((await submit(deps, post({ url: "localhost" }), "spammer")).status).toBe(400);
+    expect((await submit(deps, post({ url: "localhost" }), "spammer")).status).toBe(429);
+  });
+
+  it("starts no job for a refused request", async () => {
+    const { deps, queue } = setup({ limits: { ...limits, perVisitorHour: { max: 0, windowSec: 3600 } } });
+    expect((await submit(deps, post({ url: "a.example.com" }), "v")).status).toBe(429);
+    expect(queue).toHaveLength(0);
+    expect(await db.query("SELECT 1 FROM audits")).toEqual([]);
+  });
+
+  it("stores the hashed visitor id with the audit, never an address", async () => {
+    const { deps } = setup({ limits });
+    const { body } = await submit(deps, post({ url: "a.example.com" }), "abc123hash");
+    const rows = await db.query<{ ip_hash: string }>("SELECT ip_hash FROM audits WHERE id = $1", [body.id]);
+    expect(rows[0].ip_hash).toBe("abc123hash");
+  });
+});
+
+describe("job timeout and logging", () => {
+  it("stops an audit that runs too long and says so", async () => {
+    const { deps, drain } = setup({ jobTimeoutMs: 50, run: () => new Promise(() => {}) });
+    const { body } = await submit(deps, post({ url: "slow.example.com" }));
+    await drain();
+    const reply = await lookup(deps, body.id as string);
+    expect(reply.body).toMatchObject({ status: "failed", error: "The audit took too long. Please try again." });
+  });
+
+  it("logs what happened without personal details", async () => {
+    const events: [string, Record<string, unknown> | undefined][] = [];
+    const log = (event: string, fields?: Record<string, unknown>) => void events.push([event, fields]);
+    const { deps, drain } = setup({ log });
+    await submit(deps, post({ url: "https://logged.example.com/secret-path?token=abc" }), "hashvalue");
+    await drain();
+    expect(events.map((e) => e[0])).toEqual(["audit.queued", "audit.finished"]);
+    const text = JSON.stringify(events);
+    expect(text).toContain("logged.example.com");
+    expect(text).not.toContain("secret-path");
+    expect(text).not.toContain("token=abc");
+    expect(text).not.toContain("hashvalue");
+  });
+
+  it("logs failures with a code but not the error text", async () => {
+    const events: string[] = [];
+    const { deps, drain } = setup({
+      log: (event, fields) => void events.push(event + JSON.stringify(fields)),
+      run: async () => {
+        throw new Error("secret internal detail");
+      },
+    });
+    await submit(deps, post({ url: "fail.example.com" }));
+    await drain();
+    expect(events.join()).toContain("audit.failed");
+    expect(events.join()).toContain('"code":"internal"');
+    expect(events.join()).not.toContain("secret internal detail");
   });
 });

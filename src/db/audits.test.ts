@@ -5,6 +5,7 @@ import {
   markDone, markFailed, markRunning, newId,
 } from "./audits";
 import { migrate, openDb, type Db } from "./db";
+import { migrations } from "./migrations";
 
 let db: Db;
 
@@ -41,7 +42,7 @@ describe("migrations", () => {
     await migrate(db);
     await migrate(db);
     const rows = await db.query("SELECT id FROM schema_migrations");
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(migrations.length);
   });
 });
 

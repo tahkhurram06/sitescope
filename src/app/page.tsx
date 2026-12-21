@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import UrlForm from "@/components/UrlForm";
+
+// Tells search engines this is the main address of the page.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const WHAT = [
   { title: "Security", text: "HTTPS, security headers and leaked software versions." },

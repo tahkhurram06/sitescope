@@ -113,3 +113,18 @@ export function isPublicIp(ip: string): boolean {
   if (!inside(n, v6Global)) return false;
   return !v6Blocked.some((r) => inside(n, r));
 }
+
+/**
+ * A stable key for "the same visitor": an IPv4 address as it is, an IPv6
+ * address reduced to its /64 (one home or office gets a whole /64, so
+ * rotating inside it must not buy a fresh allowance). Null if it isn't an address.
+ */
+export function networkKey(ip: string): string | null {
+  const n = toNumber(ip);
+  if (n === null) return null;
+  if (n >> 32n === MAPPED_PREFIX) {
+    const v4 = Number(n & 0xffffffffn);
+    return `v4:${[v4 >>> 24, (v4 >>> 16) & 255, (v4 >>> 8) & 255, v4 & 255].join(".")}`;
+  }
+  return `v6:${(n >> 64n).toString(16)}`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicIp } from "./ip";
+import { isPublicIp, networkKey } from "./ip";
 
 describe("isPublicIp", () => {
   it.each([
@@ -57,5 +57,24 @@ describe("isPublicIp", () => {
 
   it("allows an IPv4-mapped address only if the IPv4 one is public", () => {
     expect(isPublicIp("::ffff:8.8.8.8")).toBe(true);
+  });
+});
+
+describe("networkKey", () => {
+  it("keeps an IPv4 address as it is, including when it arrives wrapped in IPv6", () => {
+    expect(networkKey("203.0.113.9")).toBe("v4:203.0.113.9");
+    expect(networkKey("::ffff:203.0.113.9")).toBe("v4:203.0.113.9");
+    expect(networkKey("::ffff:cb00:7109")).toBe("v4:203.0.113.9");
+  });
+
+  it("gives every address in one IPv6 /64 the same key, and other networks different ones", () => {
+    const a = networkKey("2606:4700:4700:1:aaaa:bbbb:cccc:dddd");
+    expect(a).toBe(networkKey("2606:4700:4700:1::1"));
+    expect(a).not.toBe(networkKey("2606:4700:4700:2::1"));
+    expect(a?.startsWith("v6:")).toBe(true);
+  });
+
+  it("returns null for anything that isn't an address", () => {
+    for (const bad of ["", "localhost", "1.2.3", "::g", "fe80::1%eth0"]) expect(networkKey(bad)).toBeNull();
   });
 });
