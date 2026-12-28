@@ -1,9 +1,10 @@
 # Deploying SiteScope
 
-Nothing here has been run on a real host yet. The app, the production build, the Postgres driver (over the
-real network protocol) and the security headers are tested locally. The Dockerfile and CI workflow have not
-been run, because Docker isn't installed on the development machine and there's no GitHub repo yet. Treat
-the first deploy as the test, and use the checklist at the end.
+It hasn't been deployed to a real host yet. What has been checked: the app, the production build, the
+Postgres driver (over the real network protocol) and the security headers locally, and, on GitHub, CI
+(lint, types, tests, the build and the Docker image build) and the GitHub Action on a real runner. What
+hasn't: running on a host with a hosted database, and the speed score with a real Google key. Treat the first
+deploy as the test, and use the checklist at the end.
 
 ## What you need
 

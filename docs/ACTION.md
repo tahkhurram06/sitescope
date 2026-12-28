@@ -3,10 +3,11 @@
 Audit a site on every pull request, and fail the build if it gets worse. There are two ways to use it:
 a GitHub Action, and the command line.
 
-> **Not run on GitHub yet.** The Action's logic is tested, and the bundled file was run the way GitHub runs
-> it (inputs as `INPUT_*` environment variables, outputs and summary written to files) against a live site.
-> It hasn't been confirmed inside a real workflow yet. The smoke test below does that. Until it has run
-> green, expect to fix small things.
+> **Checked on GitHub's runners.** The Action's logic is covered by tests, and the **Action smoke test**
+> workflow (below) ran it on a real runner against a live site: it passed with no rules, failed a minimum
+> score of 100 as it should, and passed a comparison of a site with itself. What hasn't been tried is using
+> it from a *different* repository with `uses: OWNER/sitescope@v1`, which needs this repo to be public and
+> tagged.
 
 To see it work on GitHub's own runners, open the Actions tab, pick **Action smoke test** and click
 **Run workflow**. It runs the Action three ways against a public site (no rules, an impossible minimum score,
@@ -15,8 +16,8 @@ audits a live website over the internet.
 
 ## The GitHub Action
 
-Once the repo is on GitHub (public, and tagged, for example `v1`), a workflow uses it like this. Replace
-`OWNER` with the account that owns the repo.
+To use it from another repository, this repo needs to be public and tagged (for example `v1`). A workflow
+then uses it like this. Replace `OWNER` with the account that owns the repo.
 
 ```yaml
 name: Site audit

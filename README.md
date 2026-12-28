@@ -161,7 +161,7 @@ docker run -p 3000:3000 -e DATABASE_URL=... sitescope
 
 Fails the build below a minimum score, on any problem of a chosen severity, or when a preview scores lower
 than the live site, and writes the scores and fixes to the job summary. Full guide, with the exit codes
-for the command line: [docs/ACTION.md](docs/ACTION.md). The Action hasn't run on GitHub yet.
+for the command line: [docs/ACTION.md](docs/ACTION.md). It has run green on GitHub's runners (see the smoke test in the guide), but not yet from another repository.
 
 ## What's next
 
