@@ -5,8 +5,13 @@ a GitHub Action, and the command line.
 
 > **Not run on GitHub yet.** The Action's logic is tested, and the bundled file was run the way GitHub runs
 > it (inputs as `INPUT_*` environment variables, outputs and summary written to files) against a live site.
-> It hasn't run inside a real workflow, because the repo isn't on GitHub yet. Expect to fix small things on
-> the first real run.
+> It hasn't been confirmed inside a real workflow yet. The smoke test below does that. Until it has run
+> green, expect to fix small things.
+
+To see it work on GitHub's own runners, open the Actions tab, pick **Action smoke test** and click
+**Run workflow**. It runs the Action three ways against a public site (no rules, an impossible minimum score,
+and a site compared with itself) and fails if any of them behaves wrongly. It's manual only, because it
+audits a live website over the internet.
 
 ## The GitHub Action
 

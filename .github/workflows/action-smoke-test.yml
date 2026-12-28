@@ -1,0 +1,76 @@
+name: Action smoke test
+
+# Runs this repo's own GitHub Action on a real runner, three ways, and checks
+# each behaved as it should. Manual only: click "Run workflow" in the Actions tab.
+# It audits a public website over the internet, so it isn't part of every push.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: A public website to audit
+        required: true
+        default: https://example.com
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Run the Action three ways
+    runs-on: ubuntu-latest
+    steps:
+      # The Action lives in this repo, so it has to be checked out to be used.
+      - uses: actions/checkout@v4
+
+      - name: With no rules (should pass)
+        id: plain
+        uses: ./
+        with:
+          url: ${{ inputs.url }}
+
+      - name: With a minimum no real site meets (should fail the step)
+        id: strict
+        uses: ./
+        continue-on-error: true
+        with:
+          url: ${{ inputs.url }}
+          min-score: "100"
+
+      - name: Comparing the site with itself (should pass)
+        id: compare
+        uses: ./
+        with:
+          url: ${{ inputs.url }}
+          compare-to: ${{ inputs.url }}
+
+      - name: Check each one did what it should
+        env:
+          PLAIN_SCORE: ${{ steps.plain.outputs.score }}
+          PLAIN_PASSED: ${{ steps.plain.outputs.passed }}
+          PLAIN_PROBLEMS: ${{ steps.plain.outputs.problems }}
+          STRICT_OUTCOME: ${{ steps.strict.outcome }}
+          STRICT_PASSED: ${{ steps.strict.outputs.passed }}
+          COMPARE_PASSED: ${{ steps.compare.outputs.passed }}
+          COMPARE_SCORE: ${{ steps.compare.outputs.score }}
+        run: |
+          echo "plain:   score=$PLAIN_SCORE passed=$PLAIN_PASSED problems=$PLAIN_PROBLEMS"
+          echo "strict:  outcome=$STRICT_OUTCOME passed=$STRICT_PASSED"
+          echo "compare: score=$COMPARE_SCORE passed=$COMPARE_PASSED"
+          fail() { echo "::error title=Smoke test::$1"; exit 1; }
+
+          case "$PLAIN_SCORE" in ''|*[!0-9]*) fail "The score output isn't a number: '$PLAIN_SCORE'" ;; esac
+          [ "$PLAIN_SCORE" -le 100 ] || fail "The score is above 100: $PLAIN_SCORE"
+          [ "$PLAIN_PASSED" = "true" ] || fail "With no rules the run should have passed"
+
+          # A minimum of 100 fails unless the site is perfect.
+          if [ "$PLAIN_SCORE" -lt 100 ]; then
+            [ "$STRICT_OUTCOME" = "failure" ] || fail "A minimum of 100 should have failed a site scoring $PLAIN_SCORE"
+            [ "$STRICT_PASSED" = "false" ] || fail "The passed output should be false when the rule fails"
+          else
+            [ "$STRICT_OUTCOME" = "success" ] || fail "A perfect site should meet a minimum of 100"
+          fi
+
+          [ "$COMPARE_PASSED" = "true" ] || fail "A site compared with itself should not lose points"
+          echo "All three behaved correctly."
+          echo "### Action smoke test passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Scored $PLAIN_SCORE/100. The minimum-score rule failed when it should, and the comparison passed." >> "$GITHUB_STEP_SUMMARY"
