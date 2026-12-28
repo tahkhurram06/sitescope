@@ -1,13 +1,15 @@
 # Launch posts
 
-Drafts to edit in your own voice. Replace `[LINK]` with the live address after the first deploy. Post only
+Drafts to edit in your own voice. Replace `[LINK]` with the live address (currently
+`https://sitescope-liart.vercel.app`; a custom domain would read better in a post, and changing it means updating
+`SITE_URL` and redeploying). Post only
 after the deploy checklist in [DEPLOY.md](DEPLOY.md) passes, and run the audit on your own portfolio first so
 you know what it says about you.
 
 ## Before posting
 
-- [ ] Deployed, and `GET /api/health?deep=1` is OK
-- [ ] The speed score shows a number on a real audit
+- [x] Deployed, and `GET /api/health?deep=1` is OK (29 December 2026)
+- [x] The speed score shows a number on a real audit
 - [ ] You audited a few sites you know and the findings are right
 - [x] Licence chosen: MIT
 - [ ] The repo is public and the README images load

@@ -9,8 +9,10 @@ It checks four things: **security**, **SEO**, **accessibility** and **speed** (r
 Google's PageSpeed Insights). Every finding says what's wrong, why it matters, and exactly how to fix it,
 in words a business owner can read and a developer can act on.
 
-> **Status:** built and tested, not deployed yet. See [docs/DEPLOY.md](docs/DEPLOY.md). The speed score
-> needs a free Google API key; without one the report says so plainly and everything else still runs.
+> **Status:** deployed and working: a live instance runs on Vercel with a Neon Postgres database and a real
+> Google speed score ([what was checked](docs/DEPLOY.md#what-the-first-deploy-showed)). To run your own, see
+> [docs/DEPLOY.md](docs/DEPLOY.md). The speed score needs a free Google API key; without one the report says so
+> plainly and everything else still runs.
 
 ![An audit report](docs/screenshots/report.png)
 

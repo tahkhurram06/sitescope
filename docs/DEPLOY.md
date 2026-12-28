@@ -1,10 +1,9 @@
 # Deploying SiteScope
 
-It hasn't been deployed to a real host yet. What has been checked: the app, the production build, the
-Postgres driver (over the real network protocol) and the security headers locally, and, on GitHub, CI
-(lint, types, tests, the build and the Docker image build) and the GitHub Action on a real runner. What
-hasn't: running on a host with a hosted database, and the speed score with a real Google key. Treat the first
-deploy as the test, and use the checklist at the end.
+It has been deployed once, to Vercel's free plan with a Neon database and a real Google key, and the
+checklist below passed ([the results](#what-the-first-deploy-showed)). Docker is the other supported route
+and has been built in CI but not run on a host. Whichever you use, run the checklist against your own
+address.
 
 ## What you need
 
@@ -71,15 +70,23 @@ Check it after deploying (below).
 
 ## Option 1: Vercel
 
-1. Push the repo to GitHub, then import it on Vercel. The Next.js settings are detected.
-2. Add the settings above under Project Settings, Environment Variables.
-3. Create the Postgres database (Vercel's marketplace or any hosted Postgres) and put its connection
-   string in `DATABASE_URL`. The app creates its tables on first start.
+1. Push the repo to GitHub, then import it on Vercel (a private repo needs you to allow it under "Adjust
+   GitHub App Permissions"). The Next.js settings are detected.
+2. Add the settings above under Environment Variables, **before** the first deploy. Mark the secrets
+   Sensitive.
+3. Use the database from [the section above](#the-database), checked with `npm run db:check`. The app also
+   creates its tables itself on first start.
 4. Deploy.
+5. **Set `SITE_URL` to the address Vercel actually gave you, then redeploy.** It's easy to get wrong: a
+   project called `sitescope` doesn't necessarily get `sitescope.vercel.app` (the first deploy here got
+   `sitescope-liart.vercel.app`). A wrong `SITE_URL` doesn't break anything visibly, but the canonical link
+   and share images then point at another address, which is worse than it sounds if someone else owns it.
+   Variables only apply to new deployments, so a redeploy is required.
 
 Audits run after the response is sent and can take up to about 50 seconds, so the audit route asks for a
-60-second function limit. **Check that your Vercel plan allows functions to run that long.** If it caps
-lower, audits will fail with the "took too long" message.
+60-second function limit. Vercel's documentation says projects on its current default ("Fluid compute")
+allow 300 seconds on the free plan, so 60 fits. An older project without Fluid compute may have a lower cap;
+if audits fail with the "took too long" message, check that setting first.
 
 ## Option 2: Docker, anywhere
 
@@ -120,6 +127,24 @@ Run these against the live address.
 5. **It passes its own audit.** Audit your SiteScope address with SiteScope. It should score 100 on SEO,
    accessibility and security.
 6. **The logs are quiet and clean.** Look for lines with `"event":"audit.failed"` and check their codes.
+
+## What the first deploy showed
+
+Run on 29 December 2026 against the live Vercel address, after correcting `SITE_URL`.
+
+| Check | Result |
+|---|---|
+| Health, with the database | `{"status":"ok","database":"ok"}` |
+| A real audit | Finished in about 13 seconds, including the Google speed test. example.com scored 73 overall with speed 100, the same as running the command line locally |
+| Rate limit and `TRUSTED_PROXY_HOPS=1` | 36 requests, each with a different fake `X-Forwarded-For`: the first 30 were accepted, the 31st onwards got `429` |
+| Report page, its share image, the badge | All served (HTML, a PNG, an SVG reading "SiteScope: 73/100"). An unknown badge id gives 404 |
+| Canonical link, `og:image`, `robots.txt`, sitemap | All use the real address once `SITE_URL` was fixed |
+| SiteScope audits itself | 100 on security, SEO, accessibility and speed |
+| Security headers on the home page | CSP with a per-request nonce, HSTS, no framing, nosniff, referrer policy |
+
+**Not checked:** the logs on Vercel (look for lines with `"event":"audit.failed"` and confirm no connection
+string, key or visitor address appears in any of them), a visitor on a second network being refused
+(the "too low" case for `TRUSTED_PROXY_HOPS`), and behaviour under real traffic.
 
 ## Running costs and limits
 
