@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Geist, Geist_Mono } from "next/font/google";
+import { LogoMark } from "@/components/LogoMark";
 import { originFrom } from "@/lib/site";
 import "./globals.css";
 
@@ -43,10 +44,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
           <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 2l8.66 5v10L12 22l-8.66-5V7z" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
-              <circle cx="12" cy="12" r="3" fill="var(--coral)" />
-            </svg>
+            <LogoMark size={26} />
             SiteScope
           </Link>
           <span className="text-sm text-muted">Free website audit</span>

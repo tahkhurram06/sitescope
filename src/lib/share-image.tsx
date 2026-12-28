@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { LogoMark } from "@/components/LogoMark";
 import { failIfStale, getAudit, getDb, type AuditRecord } from "@/db";
 import { CATEGORY_LABEL, CATEGORY_ORDER, displayHost, gradeLabel, toneFor, type Tone } from "./report";
 
@@ -78,10 +79,9 @@ function Frame({ children }: { children: React.ReactNode }) {
       {children}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 26, color: "#8b9cb1" }}>
         <div style={{ display: "flex", alignItems: "center" }}>
-          <svg width="34" height="34" viewBox="0 0 24 24" style={{ marginRight: 12 }}>
-            <path d="M12 2l8.66 5v10L12 22l-8.66-5V7z" fill="none" stroke="#2dd4bf" strokeWidth="2" strokeLinejoin="round" />
-            <circle cx="12" cy="12" r="3" fill="#fb7185" />
-          </svg>
+          <div style={{ display: "flex", marginRight: 14 }}>
+            <LogoMark size={44} track="#243040" accent="#2dd4bf" coral="#fb7185" />
+          </div>
           <div style={{ display: "flex", color: "#e8eef5", fontWeight: 700 }}>SiteScope</div>
         </div>
         <div style={{ display: "flex" }}>Free website audit</div>

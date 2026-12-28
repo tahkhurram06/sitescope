@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" alt="SiteScope logo: a hexagon drawn as a score gauge" width="96" height="96"></p>
+
 # SiteScope
 
 **A free website audit in plain English.** Paste an address, get a score out of 100 and a short list of what
