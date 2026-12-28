@@ -1,10 +1,8 @@
 # Launch posts
 
-Drafts to edit in your own voice. Replace `[LINK]` with the live address (currently
-`https://sitescope-liart.vercel.app`; a custom domain would read better in a post, and changing it means updating
-`SITE_URL` and redeploying). Post only
-after the deploy checklist in [DEPLOY.md](DEPLOY.md) passes, and run the audit on your own portfolio first so
-you know what it says about you.
+Drafts to edit in your own voice. They already carry the live address and the repo link. A custom domain would
+read better in a post, and changing it means updating `SITE_URL` and redeploying. Run the audit on your own
+portfolio first so you know what it says about you.
 
 ## Before posting
 
@@ -12,7 +10,7 @@ you know what it says about you.
 - [x] The speed score shows a number on a real audit
 - [ ] You audited a few sites you know and the findings are right
 - [x] Licence chosen: MIT
-- [ ] The repo is public and the README images load
+- [x] The repo is public and the README images load (29 December 2026)
 
 ## Short post (X, LinkedIn)
 
@@ -24,7 +22,7 @@ you know what it says about you.
 > The hard part was making a tool that visits any URL safely, so it can't be pointed at private networks. It
 > audits its own site too.
 >
-> [LINK]
+> https://sitescope-liart.vercel.app
 
 ## Longer post (dev.to, Hashnode, LinkedIn)
 
@@ -41,9 +39,9 @@ free site audit tool"
 > redirect, and caps time and size, including what a compressed file unpacks to.
 >
 > I also pointed it at itself, and it found my home page was missing a canonical link, a sitemap and a
-> robots file. Fixed, and it now scores 100 on its own SEO and accessibility checks.
+> robots file. Fixed, and the live site now scores 100 in all four areas.
 >
-> It's open source with 250+ tests. [LINK] · [REPO]
+> It's open source, with 389 tests. https://sitescope-liart.vercel.app · https://github.com/tahkhurram06/sitescope
 >
 > It also ships as a GitHub Action that fails a pull request when the score drops, and it has extra checks
 > for React and Next.js sites: leaked secret keys, development builds in production, public source maps.
@@ -54,7 +52,7 @@ free site audit tool"
 >
 > Paste a URL, get security, SEO, accessibility and speed results with a ranked fix list. Next.js,
 > Postgres, 24 checks. The part I'd most like feedback on is the fetch safety: addresses are validated at
-> connect time (not just resolve time), redirects re-checked, decompressed size capped. [LINK]
+> connect time (not just resolve time), redirects re-checked, decompressed size capped. https://sitescope-liart.vercel.app
 
 Be ready for people to try to break it. That's the point of publishing it, but check the logs the first
 day, and keep the rate limits.

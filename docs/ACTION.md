@@ -5,9 +5,9 @@ a GitHub Action, and the command line.
 
 > **Checked on GitHub's runners.** The Action's logic is covered by tests, and the **Action smoke test**
 > workflow (below) ran it on a real runner against a live site: it passed with no rules, failed a minimum
-> score of 100 as it should, and passed a comparison of a site with itself. What hasn't been tried is using
-> it from a *different* repository with `uses: OWNER/sitescope@v1`, which needs this repo to be public and
-> tagged.
+> score of 100 as it should, and passed a comparison of a site with itself. The repo is public and tagged
+> `v1`, so another repository can use it with `uses: tahkhurram06/sitescope@v1`. That cross-repository use
+> hasn't been tried yet.
 
 To see it work on GitHub's own runners, open the Actions tab, pick **Action smoke test** and click
 **Run workflow**. It runs the Action three ways against a public site (no rules, an impossible minimum score,
@@ -16,8 +16,8 @@ audits a live website over the internet.
 
 ## The GitHub Action
 
-To use it from another repository, this repo needs to be public and tagged (for example `v1`). A workflow
-then uses it like this. Replace `OWNER` with the account that owns the repo.
+Another repository uses it like this. `v1` follows the latest 1.x release; pin `v1.0.0` if you want it to
+never change.
 
 ```yaml
 name: Site audit
@@ -27,7 +27,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: OWNER/sitescope@v1
+      - uses: tahkhurram06/sitescope@v1
         with:
           url: https://staging.example.com
           min-score: 80
@@ -56,7 +56,7 @@ Rules combine: the build fails if any of them fails, and every failed rule is li
 
 ```yaml
 - id: audit
-  uses: OWNER/sitescope@v1
+  uses: tahkhurram06/sitescope@v1
   with: { url: https://staging.example.com }
 - run: echo "Scored ${{ steps.audit.outputs.score }}"
 ```
@@ -74,7 +74,7 @@ jobs:
     if: github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
     steps:
-      - uses: OWNER/sitescope@v1
+      - uses: tahkhurram06/sitescope@v1
         with:
           url: ${{ github.event.deployment_status.target_url }}
           compare-to: https://example.com

@@ -158,7 +158,7 @@ docker run -p 3000:3000 -e DATABASE_URL=... sitescope
 ## In CI
 
 ```yaml
-- uses: OWNER/sitescope@v1          # once the repo is on GitHub and tagged
+- uses: tahkhurram06/sitescope@v1
   with:
     url: ${{ github.event.deployment_status.target_url }}
     compare-to: https://example.com   # fail if the preview scores lower than production
