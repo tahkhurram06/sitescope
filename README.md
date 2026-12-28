@@ -143,6 +143,7 @@ npm run dev          # development server
 npm run check        # lint, types and tests, as CI runs them
 npm run build
 npm run audit -- <url>
+npm run db:check     # try the database in DATABASE_URL and set up its tables
 ```
 
 ```bash

@@ -22,6 +22,34 @@ exist to build.
 Without `DATABASE_URL` the app falls back to a local PGlite folder, which is wiped on every deploy and isn't
 shared between instances.
 
+## The database
+
+Any hosted Postgres should work. **Neon is the one I'd start with**: it has a free plan, and I expect its
+certificates to come from a public authority. That matters because the `pg` driver treats
+`sslmode=require` as full certificate checking, so a provider whose certificates come from a private
+authority can fail to connect unless you add that provider's certificate (this is a known snag with some
+poolers, Supabase's among them, though I haven't tested it). Whichever you pick, the check below is what
+tells you whether it works.
+
+1. Create a project in the region closest to where the app will run (Vercel's default is US East).
+2. Copy the **pooled** connection string. Serverless hosts open many short-lived connections, and the
+   pooled address is built for that. The app is safe behind a pooler: it uses no session-level features.
+3. Check it from your own computer. Put the string in `.env.local` as `DATABASE_URL=...` (that file is
+   git-ignored), then run:
+   ```bash
+   npm run db:check
+   ```
+   It connects, creates the tables if they're missing, proves the account can write (and undoes the
+   test row), and shows only the host, never the connection string or password. It's safe to run again.
+   A warning from `pg` about `sslmode` is harmless. Running it first also means the tables exist before
+   the app starts, so no first visitor pays for the setup.
+4. Remove the line from `.env.local` afterwards if you don't want local development to use the hosted
+   database. With no `DATABASE_URL`, local runs use the built-in test database.
+
+If two servers start at the same time on an empty database, they take turns setting it up, and a step that
+fails leaves the database untouched. That's tested, but only against a stand-in server, so the first real
+deploy is still the real test.
+
 ## Settings
 
 Set these on the host. `.env.example` explains each one.

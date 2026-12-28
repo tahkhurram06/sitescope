@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "check": "npm run lint && npm run typecheck && npm test",
     "audit": "tsx src/cli.ts",
-    "build:action": "esbuild src/action/main.ts --bundle --platform=node --target=node24 --format=cjs --legal-comments=none --outfile=action/dist/index.js"
+    "build:action": "esbuild src/action/main.ts --bundle --platform=node --target=node24 --format=cjs --legal-comments=none --outfile=action/dist/index.js",
+    "db:check": "node --env-file-if-exists=.env.local --import tsx src/db-check.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

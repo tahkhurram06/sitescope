@@ -1,7 +1,7 @@
 import { openDb, type Db } from "./db";
 
 export * from "./audits";
-export { openDb, migrate, type Db } from "./db";
+export { openDb, migrate, type Db, type Migration, type Tx } from "./db";
 
 const globalForDb = globalThis as unknown as { __sitescopeDb?: Promise<Db> };
 
