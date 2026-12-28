@@ -45,3 +45,6 @@ next-env.d.ts
 
 # Claude Code local settings
 /.claude/
+
+# Written again by `next dev` (agent notes for the installed Next.js version), so not tracked.
+/AGENTS.md

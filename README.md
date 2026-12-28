@@ -167,3 +167,7 @@ for the command line: [docs/ACTION.md](docs/ACTION.md). The Action hasn't run on
 
 Deploying it, and then whatever real use shows is missing. Ideas: a pull-request comment from the Action,
 more framework checks (Vue, Svelte), and checking more than the first page.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

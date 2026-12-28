@@ -9,7 +9,7 @@ you know what it says about you.
 - [ ] Deployed, and `GET /api/health?deep=1` is OK
 - [ ] The speed score shows a number on a real audit
 - [ ] You audited a few sites you know and the findings are right
-- [ ] A licence is chosen for the repo (none is set yet)
+- [x] Licence chosen: MIT
 - [ ] The repo is public and the README images load
 
 ## Short post (X, LinkedIn)
