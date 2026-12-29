@@ -6,8 +6,9 @@ a GitHub Action, and the command line.
 > **Checked on GitHub's runners.** The Action's logic is covered by tests, and the **Action smoke test**
 > workflow (below) ran it on a real runner against a live site: it passed with no rules, failed a minimum
 > score of 100 as it should, and passed a comparison of a site with itself. The repo is public and tagged
-> `v1`, so another repository can use it with `uses: tahkhurram06/sitescope@v1`. That cross-repository use
-> hasn't been tried yet.
+> `v1`, so another repository can use it with `uses: tahkhurram06/sitescope@v1`. That works: the portfolio
+> repository ([tahkhurram06/portfolio](https://github.com/tahkhurram06/portfolio)) runs it against its live site, and a
+> manual run on 30 Dec 2026 passed.
 
 To see it work on GitHub's own runners, open the Actions tab, pick **Action smoke test** and click
 **Run workflow**. It runs the Action three ways against a public site (no rules, an impossible minimum score,
